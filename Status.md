@@ -1,0 +1,121 @@
+# Status, release history and architecture overview
+
+Repository: [noetl/gui](https://github.com/noetl/gui). Sources for this page: `README.md`, `CHANGELOG.md`, `package.json`, `Dockerfile`, `nginx.conf`, `.releaserc.json`, `.github/workflows/*`, `src/` and `landing/`.
+
+## 1. Status as of Dec 6 2026 (PST)
+
+| Item | Value |
+|---|---|
+| Latest release | [v1.12.4](https://github.com/noetl/gui/releases), Dec 4 2026, 8:32 PM PST (git tag and CHANGELOG date are UTC: 2026-12-05) |
+| `main` HEAD | `9254256` chore(release): version 1.12.4 |
+| `package.json` version | 1.12.4 |
+| Open PRs | none |
+| Open issues | one: [#15](https://github.com/noetl/gui/issues/15) |
+
+Issue #15 is partially implemented. Done: playbook run dialog, schema-driven form, polling result panel. Still open: Mcp tab, `exposed_in_ui` gating, markdown description, event-stream result, add-MCP-server wizard, playbooks paging.
+
+Recent merges:
+
+- PR #50 `refactor(auth)`: two roles only in the GUI, admin and regular user (merged Oct 16 2026).
+- PR #51 `fix(designer)`: stop offering retired tool kinds (secrets, playbooks); demo flow uses playbook. Released as v1.12.3.
+- PR #52 `fix(catalog)`: show only the latest version of each playbook; a path takes the kind of its latest version; retry without `latest_only` on 400/422. Released as v1.12.4.
+
+The two-roles commits have no CHANGELOG entry because `refactor:` commits do not trigger a release. They were merged before PR #51, so they are contained in v1.12.3 and later.
+
+## 2. Release history
+
+All releases: <https://github.com/noetl/gui/releases>. Patch releases are grouped under their minor version.
+
+| Minor | Date (CHANGELOG) | Added | Patch releases |
+|---|---|---|---|
+| 1.0 | 2026-03-02 | Initial import of the GUI app with image release automation | 1.0.1 to 1.0.7: drop build-time gateway env from Dockerfile, `build_on_release` workflow and semantic-release config, canonical workload/status execution APIs, terminal workspace panes, Kubernetes MCP terminal |
+| 1.1 | 2026-04-27 | MCP terminal commands routed through agents | 1.1.1: remove direct MCP proxy from GUI; 1.1.2: quieter nginx and login logs |
+| 1.2 | 2026-04-28 | Dark and light themes rebuilt around a nushell.sh look | none |
+| 1.3 | 2026-04-29 | Catalog playbook run dialog backed by `/ui_schema` | 1.3.1: review follow-up on #16; 1.3.2: action-chip labels on one line |
+| 1.4 | 2026-04-30 | Generic MCP workspace calls in the prompt | 1.4.1: MCP tools as terminal tables; 1.4.2: prefer latest MCP terminal agents |
+| 1.5 | 2026-05-04 | Bare route names work as `cd <route>` shortcuts | none |
+| 1.6 | 2026-05-04 | GatewayAssistant clickable connection diagnostic popover | none |
+| 1.7 | 2026-05-04 | GatewayAssistant direct-mode submit path (no gateway required) | none |
+| 1.8 | 2026-05-08 | Widget renderer for NoetlPrompt | none |
+| 1.9 | 2026-05-09 | Rewrite localhost API base for LAN access; auto-render widgets after run | 1.9.1: pass catalog version from prompt `run` |
+| 1.10 | 2026-05-09 | `travel` verb in prompt, widget render in travel canvas | 1.10.1 to 1.10.4: travel agent playbook path, canvas form submit, in-place reruns, button click propagation |
+| 1.11 | 2026-05-10 | `app:form` button template substitution with `{fieldId}` placeholders | 1.11.1: recover credential View/Edit for pre-wallet records |
+| 1.12 | 2026-09-24 | EHDB record browser and playbook pre-flight; noetl.ai landing site (simulated demo, waitlist, feedback, showcase tiles, text to playbook) | 1.12.1, 1.12.2: landing layout and questionnaire fixes; 1.12.3: designer retired tool kinds; 1.12.4: catalog latest version only |
+
+### How releases work
+
+- **semantic-release** runs on pushes to `main` (`.releaserc.json`: `branches: ["main"]`). Plugins: `commit-analyzer` and `release-notes-generator` with the `conventionalcommits` preset, `github`, `changelog` (writes `CHANGELOG.md`), `exec` (`npm version <next> --no-git-tag-version`), and `git` (commits `package.json`, `package-lock.json`, `CHANGELOG.md` as `chore(release): version X [skip ci]`).
+- No custom `releaseRules` are configured, so the preset defaults apply: `feat:` gives a minor release, `fix:` a patch release. `refactor:`, `docs:`, `chore:` and similar types do not create a release or a CHANGELOG entry.
+- Workflows in `.github/workflows/`:
+  - `validate.yml` ("Validate GUI"): on every pull request and push to `main`. Node 20, `npm ci`, `npm run type-check`, `npm run build`, then a Docker Buildx build of the `Dockerfile` without push (tag `noetl/gui:validate-<sha>`). Timeout 15 minutes.
+  - `release.yml` ("Semantic Release"): on push to `main`. Creates a GitHub App token from `SEMANTIC_RELEASE_APP_ID` / `SEMANTIC_RELEASE_PRIVATE_KEY` and runs `cycjimmy/semantic-release-action@v4` with semantic-release 24.2.3. This creates the tag `v<version>` and the GitHub Release.
+  - `build_on_release.yml` ("Build image on Release"): on a published GitHub Release, or manual `workflow_dispatch` with a `version` input (for example `v1.2.3`). Builds with QEMU and Buildx for `linux/amd64,linux/arm64` and pushes to `ghcr.io/noetl/gui` with tags `v<version>`, `<version>`, `<major>.<minor>`, `<major>`, plus `latest` on release events only. Passes `APP_VERSION` as a build arg, uses the GitHub Actions cache (scope `gui-image`), timeout 60 minutes.
+
+## 3. Architecture overview
+
+### Tech stack (from `package.json`)
+
+| Area | Package | Version range |
+|---|---|---|
+| UI | `react`, `react-dom` | ^18.3.1 |
+| Routing | `react-router-dom` | ^6.26.0 |
+| Components | `antd` / `@ant-design/icons` | ^5.19.1 / ^6.0.0 |
+| Code editor | `@monaco-editor/react` | ^4.7.0 |
+| Flow graphs | `@xyflow/react` | ^12.8.2 |
+| HTTP, YAML | `axios`, `js-yaml` | ^1.12.0, ^4.1.0 |
+| Build | `vite`, `@vitejs/plugin-react`, `typescript`, `less` | ^7.0.8, ^4.3.1, ^5.5.0, ^4.2.1 |
+| Tests | `vitest` | ^4.1.5 |
+
+Container: `node:20-alpine` build stage, `nginx:1.27-alpine` runtime stage, listening on port 8080.
+
+### Source layout
+
+- `src/main.tsx`: app shell, router, theme, terminal/dashboard split panes, role-based menu.
+- `src/components/`: `Catalog.tsx`, `Credentials.tsx`, `Editor.tsx`, `EhdbRecords.tsx`, `Execution.tsx`, `ExecutionDetail.tsx`, `FlowVisualization.tsx`, `GatewayAssistant.tsx`, `GatewayLogin.tsx`, `NoetlPrompt.tsx`, `PlaybookDesigner.tsx`, `PlaybookRunDialog.tsx`, `PlaybookTestLab.tsx`, `UserManagement.tsx`, `ViewToolbarContext.tsx`, `WidgetRenderer.tsx`, `types.ts`.
+- `src/components/nodes/`: designer node types (`duckdbnode`, `endnode`, `httpnode`, `loopnode`, `playbooksnode`, `postgresnode`, `pythonnode`, `startnode`, `workbooknode`), registered via `src/components/nodeTypes/`.
+- `src/components/widgets/`: widget renderer and 36 `App*` widgets (forms, tables, markdown, carousel, quiz and others).
+- `src/services/`: `api.ts`, `api.types.ts`, `gatewayAuth.ts`, `gatewayBaseUrl.ts`, `runtimeEnv.ts`, `catalogVersions.ts`, `playbookPreflight.ts`, `agentResult.ts`, `ehdb.types.ts`, plus vitest files (`*.test.ts`).
+- `src/types/`, `src/styles/` (per-view CSS), `static/css/main.css` (theme variables).
+
+### Talking to the backend
+
+- **Gateway mode** (default): API base is `<gateway>/noetl`. The gateway URL comes from `VITE_GATEWAY_URL`; otherwise `http://localhost:8090` on a local host, or a `gateway.<zone>` hostname inferred from the browser host.
+- **Direct mode** (`VITE_API_MODE=direct`): calls the NoETL server at `<VITE_API_BASE_URL>/api`, default `http://localhost:8082`, or the page origin on a non-local host.
+- Localhost API URLs are rewritten for LAN access when the page is opened from another host (v1.9.0).
+- **Runtime env injection**: `docker/env.sh` runs at container start, writes `/env-config.js` defining `window.__NOETL_ENV__`, and adds a cache-busting query to its script tag in `index.html`. `src/services/runtimeEnv.ts` (`readAppEnv`) reads that object first and falls back to Vite build-time `import.meta.env`. Variables: `VITE_API_MODE`, `VITE_API_BASE_URL`, `VITE_ALLOW_SKIP_AUTH`, `VITE_GATEWAY_URL`, `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID`, `VITE_AUTH0_REDIRECT_URI`, `VITE_APP_VERSION`.
+- **nginx** (`nginx.conf`) serves static files only, with SPA fallback to `index.html` and `no-store` caching for `/env-config.js`. It does not proxy API traffic; the browser calls the gateway or server directly.
+- The GUI never calls MCP servers directly. MCP terminal commands discover registered catalog resources and launch NoETL agent playbooks.
+
+### Auth and roles
+
+Login goes through the gateway with Auth0 settings (`GatewayLogin.tsx`, `gatewayAuth.ts`). `VITE_ALLOW_SKIP_AUTH` allows skipping login on local/private hosts. Two roles: **admin** sees everything (catalog, execution, records, edit, secrets, users); a **regular user** sees only `/travel` (GatewayAssistant).
+
+### Main screens
+
+- **Catalog** (`/catalog`): playbook list (latest version per path), run dialog with schema form (`PlaybookRunDialog.tsx`).
+- **Editor** (`/editor`): Monaco editor plus `PlaybookDesigner.tsx` / `FlowVisualization.tsx` on xyflow.
+- **Execution** (`/execution`, `/execution/:id`): execution list and detail.
+- **Records** (`/ehdb`): EHDB record browser.
+- **Secrets** (`/credentials`) and **Users** (`/users`).
+- **GatewayAssistant** (`/travel`): assistant/canvas, works in gateway or direct mode.
+- **NoetlPrompt**: terminal pane above the dashboard. Verbs include `help`, `ls`, `cd`, `open`, `context`, `status`, `tools`, `call`, `mcp` (`discover`, `register`, `status`, `tools`), `kube`/`kubectl`, `playbooks`/`catalog`, `executions`/`ps`, `run`, `rerun`, `stop`, `report`, `fix`/`diagnose`, `travel`, `clear`. MCP workspaces live under `/mcp/<name>`.
+- **Widgets**: `WidgetRenderer` renders widget payloads from playbook results in the prompt and canvas.
+
+### landing/ (noetl.ai)
+
+A separate static site for the public noetl.ai page: simulated demos, text to playbook, waitlist and feedback questionnaires. Plain files in `landing/public/` (no bundler) and Cloudflare Pages Functions in `landing/functions/api/` writing to a KV namespace. It is deployed with `wrangler pages deploy` (after `./stamp.sh`) to its own Pages project, not through the GUI image. It does not bundle the GUI and makes no calls to the NoETL control plane. Landing fixes still go through the repo's semantic-release, which is why v1.12.0 to v1.12.2 are mostly landing changes.
+
+### Local development
+
+```bash
+npm ci
+npm run dev          # Vite on http://localhost:3001, gateway mode, http://localhost:8090
+npm run dev:kind     # direct mode, skip auth, server at http://localhost:8082
+npm run type-check   # tsc --noEmit
+npm test             # vitest run
+npm run build        # output in dist/
+```
+
+## Known gaps
+
+- [#15](https://github.com/noetl/gui/issues/15): Mcp tab, `exposed_in_ui` gating, markdown description, event-stream result, add-MCP-server wizard, playbooks paging.

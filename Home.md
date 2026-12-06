@@ -12,10 +12,9 @@ is the most current reference.
 
 ## What the GUI provides
 
-- Catalog browser (playbooks, MCP servers, credentials,
-  contexts).
-- Run dialog driven by the catalog's `ui_schema` (per playbook,
-  per MCP server).
+- Catalog browser (currently playbooks only, latest version of
+  each path).
+- Run dialog driven by the catalog's `ui_schema` (per playbook).
 - Live execution view (events, command table, errors).
 - Terminal-style prompt component for MCP / agent
   interactions.
@@ -35,8 +34,10 @@ shared code.
 
 ## Pages
 
-Detailed pages will land as the surface grows. Start with the
-[in-repo README](https://github.com/noetl/gui/blob/main/README.md).
+- [Status, release history and architecture overview](Status)
+  (current release, how semantic-release works here, tech stack,
+  source layout, known gaps).
+- [In-repo README](https://github.com/noetl/gui/blob/main/README.md).
 
 ## Cross-references
 
