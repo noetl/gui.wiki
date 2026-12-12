@@ -2,25 +2,40 @@
 
 Repository: [noetl/gui](https://github.com/noetl/gui). Sources for this page: `README.md`, `CHANGELOG.md`, `package.json`, `Dockerfile`, `nginx.conf`, `.releaserc.json`, `.github/workflows/*`, `src/` and `landing/`.
 
-## 1. Status as of Dec 6 2026 (PST)
+## 1. Status as of Dec 12 2026 (PST)
 
 | Item | Value |
 |---|---|
-| Latest release | [v1.12.4](https://github.com/noetl/gui/releases), Dec 4 2026, 8:32 PM PST (git tag and CHANGELOG date are UTC: 2026-12-05) |
-| `main` HEAD | `9254256` chore(release): version 1.12.4 |
-| `package.json` version | 1.12.4 |
+| Latest release | [v1.15.1](https://github.com/noetl/gui/releases/tag/v1.15.1), Dec 9 2026, 4:07 PM PST (git tag and CHANGELOG date are UTC: 2026-12-10) |
+| `main` HEAD | `c07dd34` test(catalog): tighten the result panel render assertions (#60) |
+| `package.json` version | 1.15.1 |
 | Open PRs | none |
 | Open issues | one: [#15](https://github.com/noetl/gui/issues/15) |
 
-Issue #15 is partially implemented. Done: playbook run dialog, schema-driven form, polling result panel. Still open: Mcp tab, `exposed_in_ui` gating, markdown description, event-stream result, add-MCP-server wizard, playbooks paging.
+Issue #15 is mostly implemented on the GUI side. Done: playbook run dialog, schema-driven form, `exposed_in_ui` gating (via `ui_schema`), markdown description, terminal step output in the result panel (falls back to the latest `step.exit`, hidden on failed runs, capped at 20,000 characters), playbooks paging (`--page`, `--limit`). Still open: Mcp tab, add-MCP-server wizard, `# ui:` directives (server side), and the event-stream result panel (blocked on the gateway, see below).
 
-Recent merges:
+Recent merges (newest first):
 
-- PR #50 `refactor(auth)`: two roles only in the GUI, admin and regular user (merged Oct 16 2026).
-- PR #51 `fix(designer)`: stop offering retired tool kinds (secrets, playbooks); demo flow uses playbook. Released as v1.12.3.
-- PR #52 `fix(catalog)`: show only the latest version of each playbook; a path takes the kind of its latest version; retry without `latest_only` on 400/422. Released as v1.12.4.
+- PR #60 `test(catalog)`: tighten the result panel render assertions (no release).
+- PR #59 `test(catalog)`: render tests for the run result panel (no release).
+- PR #58 `fix(catalog)`: hide the terminal step output on failed runs and cap its size. Released as v1.15.1.
+- PR #57 `ci`: the arm64 build script picks up the Spark registries config automatically (no release).
+- PR #56 `ci`: release image is built for `linux/amd64` only; native arm64 build script for the Spark box (no release).
+- PR #55 `feat(prompt)`: paging for the `playbooks` terminal command. Released as v1.15.0.
+- PR #54 `feat(catalog)`: terminal step output in the run result panel. Released as v1.14.0.
+- PR #53 `feat(catalog)`: block the run form when `exposed_in_ui` is false, render the description as markdown. Tagged v1.13.0 (see image state below).
 
-The two-roles commits have no CHANGELOG entry because `refactor:` commits do not trigger a release. They were merged before PR #51, so they are contained in v1.12.3 and later.
+### Image state on ghcr.io/noetl/gui (checked Dec 12 2026)
+
+| Tag | Platforms |
+|---|---|
+| `v1.15.1`, `1.15.1`, `v1.15.0`, `v1.14.0` | amd64 + arm64 |
+| `latest`, `1`, `1.15` | **amd64 only.** The CI release build is amd64-only and re-pushes these tags; they gain arm64 again only when `scripts/build-arm64-spark.sh <tag> --aliases` is run for the newest release (not run yet, waiting for the owner) |
+| `v1.13.0`, `1.13` | no image. The original multi-arch build hung in QEMU and was cancelled. Not rebuilt yet (waiting for the owner) |
+
+### Result panel and the event stream
+
+The result panel starts runs with REST `POST /execute` and polls `GET /executions/{id}` every 2 seconds (5 minute cap). It cannot switch to the gateway SSE stream with GUI-only changes: the gateway routes events only to a session that created a pending request through the GraphQL `executePlaybook` mutation with a `clientId`, REST `/execute` never creates one, `playbook/state` carries no `step.exit` output, there is no per-execution stream, and direct mode has no SSE at all. Details and the proposed gateway change are in the comment on [#15](https://github.com/noetl/gui/issues/15).
 
 ## 2. Release history
 
@@ -41,6 +56,9 @@ All releases: <https://github.com/noetl/gui/releases>. Patch releases are groupe
 | 1.10 | 2026-05-09 | `travel` verb in prompt, widget render in travel canvas | 1.10.1 to 1.10.4: travel agent playbook path, canvas form submit, in-place reruns, button click propagation |
 | 1.11 | 2026-05-10 | `app:form` button template substitution with `{fieldId}` placeholders | 1.11.1: recover credential View/Edit for pre-wallet records |
 | 1.12 | 2026-09-24 | EHDB record browser and playbook pre-flight; noetl.ai landing site (simulated demo, waitlist, feedback, showcase tiles, text to playbook) | 1.12.1, 1.12.2: landing layout and questionnaire fixes; 1.12.3: designer retired tool kinds; 1.12.4: catalog latest version only |
+| 1.13 | 2026-12-06 | Run form blocked when `exposed_in_ui` is false; markdown description (#53). No image was published | none |
+| 1.14 | 2026-12-07 | Terminal step output in the run result panel (#54) | none |
+| 1.15 | 2026-12-08 | `--page` / `--limit` for the `playbooks` terminal command (#55) | 1.15.1: hide step output on failed runs, cap result size (#58) |
 
 ### How releases work
 
@@ -119,4 +137,4 @@ npm run build        # output in dist/
 
 ## Known gaps
 
-- [#15](https://github.com/noetl/gui/issues/15): Mcp tab, `exposed_in_ui` gating, markdown description, event-stream result, add-MCP-server wizard, playbooks paging.
+- [#15](https://github.com/noetl/gui/issues/15): Mcp tab, add-MCP-server wizard, `# ui:` directives, and an event-stream result panel (needs a gateway change).
