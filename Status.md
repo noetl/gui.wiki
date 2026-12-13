@@ -6,16 +6,17 @@ Repository: [noetl/gui](https://github.com/noetl/gui). Sources for this page: `R
 
 | Item | Value |
 |---|---|
-| Latest release | [v1.15.1](https://github.com/noetl/gui/releases/tag/v1.15.1), Dec 9 2026, 4:07 PM PST (git tag and CHANGELOG date are UTC: 2026-12-10) |
-| `main` HEAD | `c07dd34` test(catalog): tighten the result panel render assertions (#60) |
-| `package.json` version | 1.15.1 |
+| Latest release | [v1.16.0](https://github.com/noetl/gui/releases/tag/v1.16.0), Dec 12 2026, 11:31 PM PST (git tag and CHANGELOG date are UTC: 2026-12-13) |
+| `main` HEAD | `fdeb388` chore(release): version 1.16.0 |
+| `package.json` version | 1.16.0 |
 | Open PRs | none |
 | Open issues | one: [#15](https://github.com/noetl/gui/issues/15) |
 
-Issue #15 is mostly implemented on the GUI side. Done: playbook run dialog, schema-driven form, `exposed_in_ui` gating (via `ui_schema`), markdown description, terminal step output in the result panel (falls back to the latest `step.exit`, hidden on failed runs, capped at 20,000 characters), playbooks paging (`--page`, `--limit`). Still open: Mcp tab, add-MCP-server wizard, `# ui:` directives (server side), and the event-stream result panel (blocked on the gateway, see below).
+Issue #15 is mostly implemented on the GUI side. Done: playbook run dialog, schema-driven form, `exposed_in_ui` gating (via `ui_schema`), markdown description, terminal step output in the result panel (falls back to the latest `step.exit`, hidden on failed runs, capped at 20,000 characters), playbooks paging (`--page`, `--limit`), and the result panel following the gateway per-execution event stream with polling as fallback (PR #61, v1.16.0). Still open: Mcp tab, add-MCP-server wizard, `# ui:` directives (server side).
 
 Recent merges (newest first):
 
+- PR #61 `feat(catalog)`: follow run results over the gateway execution stream, polling as fallback. Released as v1.16.0.
 - PR #60 `test(catalog)`: tighten the result panel render assertions (no release).
 - PR #59 `test(catalog)`: render tests for the run result panel (no release).
 - PR #58 `fix(catalog)`: hide the terminal step output on failed runs and cap its size. Released as v1.15.1.
@@ -25,17 +26,20 @@ Recent merges (newest first):
 - PR #54 `feat(catalog)`: terminal step output in the run result panel. Released as v1.14.0.
 - PR #53 `feat(catalog)`: block the run form when `exposed_in_ui` is false, render the description as markdown. Tagged v1.13.0 (see image state below).
 
-### Image state on ghcr.io/noetl/gui (checked Dec 12 2026)
+### Image state on ghcr.io/noetl/gui (checked Dec 12 2026, 11:37 PM PST)
 
 | Tag | Platforms |
 |---|---|
+| `v1.16.0`, `1.16.0`, `1.16`, `1`, `latest` | amd64 + arm64 |
 | `v1.15.1`, `1.15.1`, `v1.15.0`, `v1.14.0` | amd64 + arm64 |
-| `latest`, `1`, `1.15` | **amd64 only.** The CI release build is amd64-only and re-pushes these tags; they gain arm64 again only when `scripts/build-arm64-spark.sh <tag> --aliases` is run for the newest release (not run yet, waiting for the owner) |
-| `v1.13.0`, `1.13` | no image. The original multi-arch build hung in QEMU and was cancelled. Not rebuilt yet (waiting for the owner) |
+| `1.15` | amd64 only (superseded by `1.16`) |
+| `v1.13.0`, `1.13` | no image, intentionally skipped (owner decision, Dec 12 2026). The original multi-arch build hung in QEMU and was cancelled |
+
+arm64 policy (owner-approved Dec 12 2026): after every release, run the CI amd64 build, then `scripts/build-arm64-spark.sh <vX.Y.Z> --aliases` on the Spark box, which adds arm64 to the version tags and to `latest`, `<major>` and `<major>.<minor>`. `v1.13.0` is not built.
 
 ### Result panel and the event stream
 
-The result panel starts runs with REST `POST /execute` and polls `GET /executions/{id}` every 2 seconds (5 minute cap). It cannot switch to the gateway SSE stream with GUI-only changes: the gateway routes events only to a session that created a pending request through the GraphQL `executePlaybook` mutation with a `clientId`, REST `/execute` never creates one, `playbook/state` carries no `step.exit` output, there is no per-execution stream, and direct mode has no SSE at all. Details and the proposed gateway change are in the comment on [#15](https://github.com/noetl/gui/issues/15).
+Since PR [#61](https://github.com/noetl/gui/pull/61) (v1.16.0) the run dialog subscribes, in gateway mode, to the gateway's per-execution stream `GET /events/executions/{execution_id}` ([noetl/gateway#75](https://github.com/noetl/gateway/pull/75)). The stream is used as a signal: each `playbook/state` frame triggers a `GET /executions/{id}` fetch, so the panel still renders the full REST execution and the failed-run and 20,000-character rules are unchanged. It falls back to the 2 second polling on `stream/end`, a stream error (older gateway, refusals), 75 seconds without frames or pings, and always polls in direct mode. One 5 minute deadline covers the run.
 
 ## 2. Release history
 
@@ -59,6 +63,7 @@ All releases: <https://github.com/noetl/gui/releases>. Patch releases are groupe
 | 1.13 | 2026-12-06 | Run form blocked when `exposed_in_ui` is false; markdown description (#53). No image was published | none |
 | 1.14 | 2026-12-07 | Terminal step output in the run result panel (#54) | none |
 | 1.15 | 2026-12-08 | `--page` / `--limit` for the `playbooks` terminal command (#55) | 1.15.1: hide step output on failed runs, cap result size (#58) |
+| 1.16 | 2026-12-13 | Result panel follows the gateway execution event stream, polling as fallback (#61) | none |
 
 ### How releases work
 
@@ -137,4 +142,4 @@ npm run build        # output in dist/
 
 ## Known gaps
 
-- [#15](https://github.com/noetl/gui/issues/15): Mcp tab, add-MCP-server wizard, `# ui:` directives, and an event-stream result panel (needs a gateway change).
+- [#15](https://github.com/noetl/gui/issues/15): Mcp tab, add-MCP-server wizard, `# ui:` directives.
